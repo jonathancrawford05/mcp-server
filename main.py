@@ -13,8 +13,11 @@ SERPER_URL = "https://google.serper.dev/search"
 
 docs_urls = {
     "langchain": "python.langchain.com/docs",
+    "langgraph": "langchain-ai.github.io/langgraph",
     "llama-index": "docs.llamaindex.ai/en/stable",
     "openai": "platform.openai.com/docs",
+    "anthropic": "docs.claude.com/en/docs",
+    "fastapi": "fastapi.tiangolo.com",
     "mcp": "modelcontextprotocol.io"
 }
 
@@ -67,11 +70,11 @@ async def fetch_url(url: str) -> str:
 async def get_docs(query: str, library: str) -> str:
     """
     Search the latest docs for a given query and library.
-    Supports langchain, openai, mcp and llama-index.
+    Supports langchain, langgraph, llama-index, openai, anthropic, fastapi, and mcp.
 
     Args:
         query: The query to search for (e.g. "Chroma DB")
-        library: The library to search in (e.g. "langchain")
+        library: The library to search in (e.g. "langchain", "langgraph", "anthropic")
 
     Returns:
         Text from the docs

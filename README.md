@@ -4,6 +4,32 @@ A Model Context Protocol (MCP) server that provides intelligent documentation se
 
 ## Overview
 
+This repository contains two powerful tools:
+
+1. **🦙 Ollama MCP Bridge** (NEW!): Connect your local Ollama models with MCP servers to give them filesystem access, memory, and documentation search capabilities through a beautiful Gradio UI
+2. **📚 FastMCP Documentation Server**: An MCP server that provides intelligent documentation search for development libraries
+
+### 🦙 Ollama MCP Bridge
+
+**Give your local AI models superpowers!** The Ollama MCP Bridge connects Ollama models with MCP servers, enabling them to:
+- 📁 **Access files**: Read, write, and manipulate files in your project
+- 🧠 **Remember things**: Store and retrieve information across conversations
+- 📚 **Search docs**: Find documentation for FastAPI, LangChain, and more
+- 🎨 **Beautiful UI**: Chat through an intuitive Gradio interface
+
+**Quick Start:**
+```bash
+# Install dependencies
+uv sync
+
+# Launch the UI
+./start_ollama_bridge.sh
+```
+
+See [OLLAMA_BRIDGE_GUIDE.md](OLLAMA_BRIDGE_GUIDE.md) for complete documentation.
+
+### 📚 FastMCP Documentation Server
+
 This FastMCP server enables AI assistants to search and retrieve documentation from various development libraries including Langchain, OpenAI, MCP, and Llama-Index. It uses the Serper API for web searches and intelligently extracts relevant content from documentation pages.
 
 ## Features
@@ -27,6 +53,8 @@ Dependencies are managed via `pyproject.toml` and automatically installed with u
 - `httpx` >= 0.28.1
 - `mcp[cli]` >= 1.9.0
 - `python-dotenv` >= 1.1.0
+- `ollama` >= 0.4.8 (for Ollama MCP Bridge)
+- `gradio` >= 5.9.1 (for Ollama MCP Bridge UI)
 
 ## Installation
 
