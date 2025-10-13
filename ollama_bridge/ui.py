@@ -16,17 +16,41 @@ logger = logging.getLogger(__name__)
 
 def run_async_in_thread(coro):
     """Run an async coroutine in a new thread with its own event loop"""
+    result = [None]
+    exception = [None]
+    
     def run_in_thread():
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
-            return loop.run_until_complete(coro)
+            result[0] = loop.run_until_complete(coro)
+            # Give pending callbacks time to complete
+            loop.run_until_complete(asyncio.sleep(0.1))
+        except Exception as e:
+            exception[0] = e
+            logger.error(f"Exception in thread: {e}", exc_info=True)
         finally:
+            # Cancel all remaining tasks
+            pending = asyncio.all_tasks(loop)
+            for task in pending:
+                task.cancel()
+            # Let cancellations complete
+            if pending:
+                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
             loop.close()
     
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(run_in_thread)
-        return future.result()
+    thread = threading.Thread(target=run_in_thread)
+    thread.start()
+    thread.join(timeout=300)  # 5 minute timeout
+    
+    if thread.is_alive():
+        logger.error("Thread did not complete within timeout")
+        raise TimeoutError("Async operation timed out")
+    
+    if exception[0]:
+        raise exception[0]
+    
+    return result[0]
 
 
 class BridgeUI:

@@ -76,8 +76,24 @@ class OllamaMCPBridge:
             await self.initialize()
         
         try:
-            # Build messages list
-            messages = history.copy() if history else []
+            # Build messages list with system message
+            messages = []
+            
+            # Add system message about available tools
+            tool_names = self.mcp_manager.list_tools()
+            system_message = (
+                f"You are a helpful AI assistant with access to {len(tool_names)} tools. "
+                f"You can read/write files, store/retrieve memories, and search documentation. "
+                f"When users ask you to do something, use the appropriate tools rather than "
+                f"saying you don't have access. Available tools include: {', '.join(tool_names[:10])}..."
+            )
+            messages.append({"role": "system", "content": system_message})
+            
+            # Add conversation history
+            if history:
+                messages.extend(history)
+            
+            # Add current message
             messages.append({"role": "user", "content": message})
             
             # Get tools in Ollama format
