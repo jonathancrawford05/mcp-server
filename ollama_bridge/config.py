@@ -4,6 +4,10 @@ Configuration for Ollama MCP Bridge
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 import os
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 
 @dataclass
@@ -19,13 +23,13 @@ class MCPServerConfig:
 class BridgeConfig:
     """Main configuration for the Ollama MCP Bridge"""
     
-    # Ollama settings
-    ollama_model: str = "llama3.1"
-    ollama_base_url: str = "http://localhost:11434"
+    # Ollama settings - read from environment variables
+    ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.1")
+    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     
-    # Conversation settings
-    max_turns: int = 10
-    temperature: float = 0.7
+    # Conversation settings - read from environment variables
+    max_turns: int = int(os.getenv("BRIDGE_MAX_TURNS", "10"))
+    temperature: float = float(os.getenv("BRIDGE_TEMPERATURE", "0.7"))
     
     # MCP servers to connect
     mcp_servers: List[MCPServerConfig] = field(default_factory=list)

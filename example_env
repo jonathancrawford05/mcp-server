@@ -1,1 +1,16 @@
+# Serper API Key for documentation search
 SERPER_API_KEY=YOUR_KEY
+
+# Ollama Bridge Configuration
+# SECURITY: Keep UI_HOST as 127.0.0.1 for localhost-only access
+# Only change to 0.0.0.0 if you need network access (NOT recommended)
+UI_HOST=127.0.0.1
+UI_PORT=7860
+
+# Ollama Configuration
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=gpt-oss:20b
+
+# Bridge Settings
+BRIDGE_MAX_TURNS=10
+BRIDGE_TEMPERATURE=0.7

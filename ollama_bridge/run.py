@@ -7,7 +7,12 @@ This script launches the Ollama MCP Bridge chat interface.
 import logging
 import sys
 import argparse
+import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Add parent directory to path so we can import ollama_bridge
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -26,26 +31,31 @@ logger = logging.getLogger(__name__)
 
 def main():
     """Main entry point"""
+    # Read defaults from environment
+    default_host = os.getenv("UI_HOST", "127.0.0.1")
+    default_port = int(os.getenv("UI_PORT", "7860"))
+    default_model = os.getenv("OLLAMA_MODEL", "gpt-oss")
+    
     parser = argparse.ArgumentParser(
         description="Ollama MCP Bridge - Connect Ollama models with MCP servers"
     )
     parser.add_argument(
         "--model",
         type=str,
-        default="gpt-oss",
-        help="Ollama model to use (default: gpt-oss)"
+        default=default_model,
+        help=f"Ollama model to use (default: {default_model} from .env)"
     )
     parser.add_argument(
         "--port",
         type=int,
-        default=7860,
-        help="Port to run the UI on (default: 7860)"
+        default=default_port,
+        help=f"Port to run the UI on (default: {default_port} from .env)"
     )
     parser.add_argument(
         "--host",
         type=str,
-        default="127.0.0.1",
-        help="Host address (default: 127.0.0.1)"
+        default=default_host,
+        help=f"Host address (default: {default_host} from .env, SECURITY: use 127.0.0.1 for localhost only)"
     )
     parser.add_argument(
         "--share",
@@ -59,6 +69,12 @@ def main():
     )
     
     args = parser.parse_args()
+    
+    # Security warning if binding to all interfaces
+    if args.host == "0.0.0.0":
+        logger.warning("⚠️  WARNING: Binding to 0.0.0.0 exposes the UI to your network!")
+        logger.warning("⚠️  This allows anyone on your network to access the UI.")
+        logger.warning("⚠️  Use 127.0.0.1 for localhost-only access (recommended).")
     
     # Set debug logging if requested
     if args.debug:

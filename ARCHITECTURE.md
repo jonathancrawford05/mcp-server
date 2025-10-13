@@ -259,6 +259,46 @@ temperature: float = 0.7    # Model creativity
 
 ## Security Considerations
 
+### Network Exposure
+
+**Default Configuration (Secure):**
+```env
+UI_HOST=127.0.0.1    # Localhost only - NOT exposed to network
+UI_PORT=7860
+OLLAMA_BASE_URL=http://localhost:11434  # Localhost only
+```
+
+**Security Model:**
+- UI binds to `127.0.0.1` by default (localhost only)
+- Ollama runs on `localhost:11434` (localhost only)
+- No network exposure without explicit configuration
+- MCP servers communicate via stdio (no network ports)
+
+**Warning System:**
+If you change `UI_HOST` to `0.0.0.0` (all interfaces), the system logs warnings:
+```
+⚠️  WARNING: Binding to 0.0.0.0 exposes the UI to your network!
+⚠️  This allows anyone on your network to access the UI.
+⚠️  Use 127.0.0.1 for localhost-only access (recommended).
+```
+
+### Configuration Security
+
+All sensitive configuration is in `.env` (not committed to git):
+- API keys (Serper)
+- Host/port bindings
+- Model selection
+- Bridge parameters
+
+**Best Practices:**
+1. ✅ Keep `UI_HOST=127.0.0.1` for local-only access
+2. ✅ Use `.env` for configuration (never hardcode)
+3. ✅ Never commit `.env` to version control
+4. ⚠️ Only use `0.0.0.0` binding if absolutely necessary
+5. ⚠️ If using `--share` flag, you're creating a public Gradio link
+
+### Filesystem Server
+
 **Filesystem Server:**
 - Sandboxed to project directory
 - No access outside allowed paths
