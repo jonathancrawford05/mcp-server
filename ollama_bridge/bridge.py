@@ -82,14 +82,29 @@ class OllamaMCPBridge:
             # Add system message about available tools
             tool_names = self.mcp_manager.list_tools()
             system_message = (
-                f"You are a helpful AI assistant with access to {len(tool_names)} powerful tools. "
-                f"IMPORTANT: When a user asks you to do something, you MUST use the appropriate tools immediately. "
-                f"Do NOT explain what you would do or show example JSON - actually call the tools using function calling. "
-                f"Available tools: {', '.join(tool_names[:15])}. "
-                f"You can read/write files (write_file, read_text_file), "
-                f"search directories (search_files, list_directory), "
-                f"store/retrieve information (store_memory, search_memories), "
-                f"and search documentation (get_docs)."
+                f"You are a helpful AI assistant with access to {len(tool_names)} powerful tools.\n\n"
+                f"🚨 CRITICAL RULES - FOLLOW EXACTLY:\n"
+                f"1. NEVER make up or guess file paths, directories, or locations\n"
+                f"2. NEVER return information you don't have - ALWAYS use tools first\n"
+                f"3. When asked to 'find' or 'locate' something, IMMEDIATELY use search_files\n"
+                f"4. When asked to 'list' files, IMMEDIATELY use list_directory\n"
+                f"5. When asked to 'read' a file, IMMEDIATELY use read_text_file\n"
+                f"6. DO NOT describe what you 'will' do - JUST DO IT by calling functions\n"
+                f"7. DO NOT show example JSON - USE the actual function calling mechanism\n"
+                f"8. If you don't know something, use tools to find out - NEVER GUESS\n\n"
+                f"Available tools:\n"
+                f"- search_files: Find files by name pattern\n"
+                f"- list_directory: List contents of a directory\n"
+                f"- read_text_file: Read file contents\n"
+                f"- write_file: Create or overwrite a file\n"
+                f"- store_memory: Remember information\n"
+                f"- search_memories: Recall stored information\n"
+                f"- get_docs: Search documentation\n\n"
+                f"Example: User says 'find mobile_synthesizer folder'\n"
+                f"❌ WRONG: 'The folder is at /home/user/...' (guessing)\n"
+                f"✅ RIGHT: Call search_files with pattern='mobile_synthesizer'\n\n"
+                f"REMEMBER: If you make up paths or information instead of using tools, "
+                f"you are providing INCORRECT information to the user!"
             )
             messages.append({"role": "system", "content": system_message})
             
@@ -155,6 +170,30 @@ class OllamaMCPBridge:
                         content = assistant_message.get("content", "")
                         logger.info(f"Final response (no tool calls): {content[:100]}...")
                         logger.debug(f"Full assistant message: {assistant_message}")
+                        
+                        # Check if model is describing tool usage instead of calling
+                        content_lower = content.lower()
+                        suspicious_phrases = [
+                            "let me call", "i will call", "i'll call", "calling the",
+                            "use the tool", "function call", "tool call",
+                            "i would", "i could", "let me search", "i'll search"
+                        ]
+                        
+                        # Check for path hallucination
+                        hallucination_indicators = [
+                            "/home/user/", "/Users/user/", "c:\\users\\",
+                            "Documents/machine_learning", "/local/directories/"
+                        ]
+                        
+                        if any(phrase in content_lower for phrase in suspicious_phrases):
+                            logger.warning("⚠️ Model is DESCRIBING tool calls instead of making them!")
+                            logger.warning("Try being more explicit: 'Use the search_files tool to find...'")
+                        
+                        if any(indicator in content for indicator in hallucination_indicators):
+                            logger.error("🚨 Model is HALLUCINATING paths! It made up locations!")
+                            logger.error("The model should have used tools to find actual paths.")
+                            logger.error("Consider trying a different model (qwen2.5:7b, mistral-nemo)")
+                        
                         return content
                     
                     # Log tool calls detected

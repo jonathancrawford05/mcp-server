@@ -63,39 +63,18 @@ class BridgeUI:
         Args:
             bridge: Pre-initialized bridge instance. If None, creates new one.
         """
-        self.bridge = None
-        self._bridge_lock = threading.Lock()
+        # Don't persist bridge - create fresh for each message to avoid event loop issues
         self._current_model = None
-        self._bridge_thread_id = None  # Track which thread owns the bridge
     
-    async def _initialize_bridge(self, model: str):
-        """Initialize bridge with selected model - must be called in the thread that will use it"""
-        current_thread_id = threading.get_ident()
-        
-        # Check if bridge exists and is for the same model AND same thread
-        if (self.bridge is not None and 
-            self._current_model == model and 
-            self._bridge_thread_id == current_thread_id):
-            logger.info(f"Reusing existing bridge for model {model} in thread {current_thread_id}")
-            return self.bridge
-        
-        # Need to create new bridge
-        if self.bridge is not None:
-            logger.info(f"Cleaning up old bridge (model change or thread change)")
-            try:
-                await self.bridge.cleanup()
-            except Exception as e:
-                logger.warning(f"Error cleaning up old bridge: {e}")
-        
-        logger.info(f"Initializing NEW bridge in thread {current_thread_id} for model: {model}")
+    async def _create_fresh_bridge(self, model: str):
+        """Create a fresh bridge in the current event loop"""
+        logger.info(f"Creating fresh bridge for model: {model}")
         config = BridgeConfig.default()
         config.ollama_model = model
-        self.bridge = await create_bridge(config)
+        bridge = await create_bridge(config)
         self._current_model = model
-        self._bridge_thread_id = current_thread_id
-        
-        logger.info(f"Bridge initialized with model: {model}")
-        return self.bridge
+        logger.info(f"Fresh bridge created for model: {model}")
+        return bridge
     
     def chat(
         self, 
@@ -122,9 +101,10 @@ class BridgeUI:
             return "", history
         
         try:
-            logger.info("UI: Calling async bridge in thread...")
+            logger.info("UI: Creating fresh bridge in new thread...")
             
             # Run async code in a separate thread with its own event loop
+            # Create FRESH bridge each time to avoid event loop binding issues
             response = run_async_in_thread(
                 self._chat_async(message, history, model)
             )
@@ -151,13 +131,22 @@ class BridgeUI:
             return "", new_history
     
     async def _chat_async(self, message: str, messages: List[dict], model: str) -> str:
-        """Async chat implementation"""
-        logger.info(f"_chat_async: Initializing bridge for model {model}")
-        await self._initialize_bridge(model)
-        logger.info(f"_chat_async: Bridge ready, calling chat")
-        result = await self.bridge.chat(message, messages)
-        logger.info(f"_chat_async: Got result, length {len(result)}")
-        return result
+        """Async chat implementation - creates fresh bridge each time"""
+        logger.info(f"_chat_async: Creating fresh bridge for model {model}")
+        bridge = await self._create_fresh_bridge(model)
+        
+        try:
+            logger.info(f"_chat_async: Bridge ready, calling chat")
+            result = await bridge.chat(message, messages)
+            logger.info(f"_chat_async: Got result, length {len(result)}")
+            return result
+        finally:
+            # Clean up bridge after use
+            try:
+                await bridge.cleanup()
+                logger.debug("_chat_async: Bridge cleaned up")
+            except Exception as e:
+                logger.warning(f"Error cleaning up bridge: {e}")
     
     def get_available_tools(self, model: str) -> str:
         """Get list of available tools"""
@@ -177,8 +166,6 @@ class BridgeUI:
     
     async def _get_tools_async(self, model: str) -> str:
         """Async implementation of getting tools"""
-        # Create a fresh temporary bridge just for listing tools
-        # This ensures it's created in the correct thread/event loop
         logger.info(f"Creating temporary bridge to list tools for {model}")
         config = BridgeConfig.default()
         config.ollama_model = model
@@ -256,6 +243,8 @@ class BridgeUI:
                 - 📁 **Filesystem**: Read/write files in your project directory
                 - 🧠 **Memory**: Store and retrieve information across sessions
                 - 📚 **Docs**: Search documentation for various libraries
+                
+                **Note:** Each message creates a fresh bridge (~1s overhead) to avoid event loop issues.
                 """
             )
             
@@ -278,11 +267,11 @@ class BridgeUI:
                     
                     gr.Examples(
                         examples=[
-                            "List the files in my current directory",
+                            "Search for files named 'mobile_synthesizer' in my directories",
+                            "List all files in the current directory",
                             "Search my memory for Python tips",
                             "Look up FastAPI documentation about middleware",
-                            "Create a new file called test.txt with 'Hello World'",
-                            "What did we discuss last time?"
+                            "What files did I work on last time?"
                         ],
                         inputs=msg
                     )
@@ -307,10 +296,10 @@ class BridgeUI:
                         ---
                         ### ℹ️ Tips
                         
-                        - Use natural language
-                        - Ask about files, memories, or docs
-                        - Tools are called automatically
-                        - Conversation has context
+                        - Be specific: "Search for X" not "Find X"
+                        - If hallucinating, say "Use the tools to verify"
+                        - Try qwen2.5:7b for better tool calling
+                        - Each message takes ~1-2s to initialize
                         """
                     )
             
