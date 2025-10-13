@@ -26,7 +26,9 @@ uv sync
 ./start_ollama_bridge.sh
 ```
 
-See [OLLAMA_BRIDGE_GUIDE.md](OLLAMA_BRIDGE_GUIDE.md) for complete documentation.
+**Documentation:**
+- [OLLAMA_BRIDGE_GUIDE.md](OLLAMA_BRIDGE_GUIDE.md) - Installation and usage
+- [ARCHITECTURE.md](ARCHITECTURE.md) - System design and architecture
 
 ### 📚 FastMCP Documentation Server
 
@@ -207,26 +209,27 @@ The server includes comprehensive error handling:
 
 ```
 mcp-server/
-├── ollama_bridge/              # Ollama MCP Bridge (NEW!)
+├── ollama_bridge/              # Ollama MCP Bridge
 │   ├── __init__.py
 │   ├── config.py              # Configuration management
 │   ├── mcp_manager.py         # MCP server connections
 │   ├── bridge.py              # Main bridge logic
 │   ├── ui.py                  # Gradio interface
 │   ├── run.py                 # Entry point
-│   ├── example.py             # Usage examples
 │   └── README.md              # Bridge documentation
-├── main.py                     # FastMCP docs server
+├── archive/                   # Historical documentation (gitignored)
+├── main.py                    # FastMCP docs server
 ├── pyproject.toml             # Dependencies
 ├── uv.lock                    # Locked versions
 ├── .python-version            # Python 3.11.9
 ├── .env                       # Environment variables
 ├── example_env                # Example env file
 ├── start_mcp.sh               # Start docs server
-├── start_ollama_bridge.sh     # Start Ollama bridge (NEW!)
-├── OLLAMA_BRIDGE_GUIDE.md     # Complete bridge guide (NEW!)
-├── .venv/                     # Virtual environment
-└── README.md                  # This file
+├── start_ollama_bridge.sh     # Start Ollama bridge
+├── ARCHITECTURE.md            # System architecture and design
+├── OLLAMA_BRIDGE_GUIDE.md     # Installation and usage guide
+├── README.md                  # This file
+└── .venv/                     # Virtual environment
 ```
 
 ## Troubleshooting

@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Archive directory for historical documentation
+archive/
