@@ -75,73 +75,105 @@ class OllamaMCPBridge:
         if not self._initialized:
             await self.initialize()
         
-        # Build messages list
-        messages = history.copy() if history else []
-        messages.append({"role": "user", "content": message})
-        
-        # Get tools in Ollama format
-        tools = self.mcp_manager.get_ollama_tools()
-        
-        # Main conversation loop
-        max_iterations = self.config.max_turns
-        iteration = 0
-        
-        while iteration < max_iterations:
-            iteration += 1
-            logger.debug(f"Iteration {iteration}/{max_iterations}")
+        try:
+            # Build messages list
+            messages = history.copy() if history else []
+            messages.append({"role": "user", "content": message})
             
-            try:
-                # Call Ollama
-                response = await self.ollama.chat(
-                    model=self.config.ollama_model,
-                    messages=messages,
-                    tools=tools if tools else None,
-                    options={
-                        "temperature": self.config.temperature
-                    }
-                )
+            # Get tools in Ollama format
+            tools = self.mcp_manager.get_ollama_tools()
+            logger.info(f"Available tools for this chat: {len(tools)}")
+            
+            # Main conversation loop
+            max_iterations = self.config.max_turns
+            iteration = 0
+            
+            while iteration < max_iterations:
+                iteration += 1
+                logger.info(f"Iteration {iteration}/{max_iterations}")
                 
-                # Extract the message
-                assistant_message = response.get("message", {})
-                messages.append(assistant_message)
-                
-                # Check if there are tool calls
-                tool_calls = assistant_message.get("tool_calls")
-                
-                if not tool_calls:
-                    # No tool calls, we have the final response
-                    return assistant_message.get("content", "")
-                
-                # Process each tool call
-                for tool_call in tool_calls:
-                    function_name = tool_call["function"]["name"]
-                    function_args = tool_call["function"]["arguments"]
-                    
-                    logger.info(f"Tool call: {function_name}")
-                    logger.debug(f"Arguments: {function_args}")
-                    
-                    # Execute the tool via MCP
-                    tool_result = await self.mcp_manager.call_tool(
-                        function_name, 
-                        function_args
+                try:
+                    # Call Ollama
+                    logger.debug(f"Calling Ollama with {len(messages)} messages")
+                    response = await self.ollama.chat(
+                        model=self.config.ollama_model,
+                        messages=messages,
+                        tools=tools if tools else None,
+                        options={
+                            "temperature": self.config.temperature
+                        }
                     )
                     
-                    # Add tool result to messages
-                    messages.append({
-                        "role": "tool",
-                        "content": tool_result
-                    })
+                    logger.debug(f"Got response: {type(response)}")
                     
-                    logger.debug(f"Tool result: {tool_result[:200]}...")
-                
-            except Exception as e:
-                error_msg = f"Error during chat: {str(e)}"
-                logger.error(error_msg)
-                return f"I encountered an error: {error_msg}"
-        
-        # Max iterations reached
-        logger.warning(f"Max iterations ({max_iterations}) reached")
-        return messages[-1].get("content", "I've reached my iteration limit.")
+                    # Handle different response formats
+                    if hasattr(response, 'message'):
+                        assistant_message = response.message
+                        if hasattr(assistant_message, 'model_dump'):
+                            assistant_message = assistant_message.model_dump()
+                        elif not isinstance(assistant_message, dict):
+                            assistant_message = {"role": "assistant", "content": str(assistant_message)}
+                    elif isinstance(response, dict):
+                        assistant_message = response.get("message", {})
+                    else:
+                        logger.error(f"Unexpected response type: {type(response)}")
+                        return "Error: Unexpected response format from Ollama"
+                    
+                    # Ensure assistant_message is a dict
+                    if not isinstance(assistant_message, dict):
+                        logger.error(f"assistant_message is not a dict: {type(assistant_message)}")
+                        assistant_message = {"role": "assistant", "content": str(assistant_message)}
+                    
+                    messages.append(assistant_message)
+                    logger.debug(f"Assistant message: {assistant_message.get('content', '')[:100]}...")
+                    
+                    # Check if there are tool calls
+                    tool_calls = assistant_message.get("tool_calls")
+                    
+                    if not tool_calls:
+                        # No tool calls, we have the final response
+                        content = assistant_message.get("content", "")
+                        logger.info(f"Final response (no tool calls): {content[:100]}...")
+                        return content
+                    
+                    # Process each tool call
+                    logger.info(f"Processing {len(tool_calls)} tool calls")
+                    for tool_call in tool_calls:
+                        function_name = tool_call["function"]["name"]
+                        function_args = tool_call["function"]["arguments"]
+                        
+                        logger.info(f"Tool call: {function_name}")
+                        logger.debug(f"Arguments: {function_args}")
+                        
+                        # Execute the tool via MCP
+                        tool_result = await self.mcp_manager.call_tool(
+                            function_name, 
+                            function_args
+                        )
+                        
+                        logger.info(f"Tool result length: {len(str(tool_result))}")
+                        logger.debug(f"Tool result preview: {str(tool_result)[:200]}...")
+                        
+                        # Add tool result to messages
+                        messages.append({
+                            "role": "tool",
+                            "content": str(tool_result)
+                        })
+                    
+                except Exception as e:
+                    error_msg = f"Error in iteration {iteration}: {str(e)}"
+                    logger.error(error_msg, exc_info=True)
+                    return f"I encountered an error: {error_msg}"
+            
+            # Max iterations reached
+            logger.warning(f"Max iterations ({max_iterations}) reached")
+            last_content = messages[-1].get("content", "I've reached my iteration limit.")
+            return last_content
+            
+        except Exception as e:
+            error_msg = f"Error during chat: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return f"I encountered an error: {error_msg}"
     
     async def chat_stream(
         self,

@@ -32,7 +32,7 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="llama3.1:8b",
+        default="llama3.1",
         help="Ollama model to use (default: llama3.1:8b)"
     )
     parser.add_argument(

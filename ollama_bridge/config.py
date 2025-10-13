@@ -20,7 +20,7 @@ class BridgeConfig:
     """Main configuration for the Ollama MCP Bridge"""
     
     # Ollama settings
-    ollama_model: str = "llama3.1:8b"
+    ollama_model: str = "llama3.1"
     ollama_base_url: str = "http://localhost:11434"
     
     # Conversation settings
@@ -38,7 +38,7 @@ class BridgeConfig:
         home_dir = os.path.expanduser("~")
         
         return cls(
-            ollama_model="llama3.1:8b",
+            ollama_model="llama3.1",
             ollama_base_url="http://localhost:11434",
             mcp_servers=[
                 MCPServerConfig(
@@ -52,8 +52,10 @@ class BridgeConfig:
                 ),
                 MCPServerConfig(
                     name="durandal-memory",
-                    command="durandal-memory",
-                    args=[]
+                    command="node",
+                    args=[
+                        os.path.join(home_dir, "projects/claude-mcp/durandal-memory-bridge/durandal-mcp-server-v3.js")
+                    ]
                 ),
                 MCPServerConfig(
                     name="docs",
@@ -72,7 +74,7 @@ class BridgeConfig:
     @classmethod
     def with_custom_servers(
         cls, 
-        model: str = "llama3.1:8b",
+        model: str = "llama3.1",
         servers: Optional[List[MCPServerConfig]] = None
     ) -> "BridgeConfig":
         """Create configuration with custom MCP servers"""

@@ -4,12 +4,29 @@ Gradio UI for Ollama MCP Bridge
 import asyncio
 import logging
 from typing import List, Tuple, Optional
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import gradio as gr
 
 from .bridge import OllamaMCPBridge, create_bridge
 from .config import BridgeConfig
 
 logger = logging.getLogger(__name__)
+
+
+def run_async_in_thread(coro):
+    """Run an async coroutine in a new thread with its own event loop"""
+    def run_in_thread():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            return loop.run_until_complete(coro)
+        finally:
+            loop.close()
+    
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(run_in_thread)
+        return future.result()
 
 
 class BridgeUI:
@@ -22,28 +39,26 @@ class BridgeUI:
         Args:
             bridge: Pre-initialized bridge instance. If None, creates new one.
         """
-        self.bridge = bridge
-        self._loop = None
-    
-    def _get_event_loop(self):
-        """Get or create event loop for async operations"""
-        if self._loop is None or self._loop.is_closed():
-            try:
-                self._loop = asyncio.get_event_loop()
-            except RuntimeError:
-                self._loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(self._loop)
-        return self._loop
+        self.bridge = None  # Don't use pre-initialized bridge, always create fresh
+        self._bridge_lock = threading.Lock()
+        self._current_model = None
     
     async def _initialize_bridge(self, model: str):
-        """Initialize bridge with selected model"""
-        if self.bridge is None or self.bridge.config.ollama_model != model:
+        """Initialize bridge with selected model - must be called in the thread that will use it"""
+        # Note: This is called from within the thread, so it creates MCP connections
+        # in the same event loop that will use them
+        if self.bridge is None or self._current_model != model:
             if self.bridge:
-                await self.bridge.cleanup()
+                try:
+                    await self.bridge.cleanup()
+                except Exception as e:
+                    logger.warning(f"Error cleaning up old bridge: {e}")
             
+            logger.info(f"Initializing bridge in thread for model: {model}")
             config = BridgeConfig.default()
             config.ollama_model = model
             self.bridge = await create_bridge(config)
+            self._current_model = model
             
             logger.info(f"Bridge initialized with model: {model}")
         
@@ -52,75 +67,108 @@ class BridgeUI:
     def chat(
         self, 
         message: str, 
-        history: List[Tuple[str, str]],
+        history: List[dict],  # Now expects messages format
         model: str
-    ) -> Tuple[str, List[Tuple[str, str]]]:
+    ) -> Tuple[str, List[dict]]:
         """
         Handle chat message (sync wrapper for async chat)
         
         Args:
             message: User message
-            history: Chat history as list of (user, assistant) tuples
+            history: Chat history as list of message dicts with 'role' and 'content'
             model: Selected model name
             
         Returns:
             Empty string (for message box) and updated history
         """
+        logger.info(f"UI: Received message: {message[:50]}...")
+        logger.info(f"UI: History length: {len(history)}")
+        logger.info(f"UI: Model: {model}")
+        
         if not message.strip():
             return "", history
         
-        loop = self._get_event_loop()
-        
         try:
-            # Convert Gradio history to message format
-            messages = []
-            for user_msg, assistant_msg in history:
-                messages.append({"role": "user", "content": user_msg})
-                if assistant_msg:
-                    messages.append({"role": "assistant", "content": assistant_msg})
+            logger.info("UI: Calling async bridge in thread...")
             
-            # Initialize bridge if needed and get response
-            response = loop.run_until_complete(
-                self._chat_async(message, messages, model)
+            # Run async code in a separate thread with its own event loop
+            response = run_async_in_thread(
+                self._chat_async(message, history, model)
             )
             
-            # Update history
-            history.append((message, response))
+            logger.info(f"UI: Got response from bridge, length: {len(response)} chars")
+            logger.debug(f"UI: Response preview: {response[:200]}...")
             
-            return "", history
+            # Update history with user message and assistant response
+            new_history = history + [
+                {"role": "user", "content": message},
+                {"role": "assistant", "content": response}
+            ]
+            
+            logger.info(f"UI: Returning new history with {len(new_history)} messages")
+            return "", new_history
             
         except Exception as e:
             error_msg = f"Error: {str(e)}"
-            logger.error(error_msg)
-            history.append((message, f"❌ {error_msg}"))
-            return "", history
+            logger.error(f"UI: Exception in chat: {error_msg}", exc_info=True)
+            new_history = history + [
+                {"role": "user", "content": message},
+                {"role": "assistant", "content": f"❌ {error_msg}"}
+            ]
+            return "", new_history
     
     async def _chat_async(self, message: str, messages: List[dict], model: str) -> str:
         """Async chat implementation"""
+        logger.info(f"_chat_async: Initializing bridge for model {model}")
         await self._initialize_bridge(model)
-        return await self.bridge.chat(message, messages)
+        logger.info(f"_chat_async: Bridge ready, calling chat")
+        result = await self.bridge.chat(message, messages)
+        logger.info(f"_chat_async: Got result, length {len(result)}")
+        return result
     
     def get_available_tools(self, model: str) -> str:
         """Get list of available tools"""
-        loop = self._get_event_loop()
+        try:
+            logger.info(f"UI: Getting tools for model {model}")
+            
+            # Run async in thread
+            tools_result = run_async_in_thread(self._get_tools_async(model))
+            
+            logger.info(f"UI: Got {len(tools_result.split('•')) - 1} tools")
+            return tools_result
+            
+        except Exception as e:
+            error_msg = f"Error loading tools: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return error_msg
+    
+    async def _get_tools_async(self, model: str) -> str:
+        """Async implementation of getting tools"""
+        # Create a fresh temporary bridge just for listing tools
+        # This ensures it's created in the correct thread/event loop
+        logger.info(f"Creating temporary bridge to list tools for {model}")
+        config = BridgeConfig.default()
+        config.ollama_model = model
+        temp_bridge = await create_bridge(config)
         
         try:
-            loop.run_until_complete(self._initialize_bridge(model))
-            
-            tools = self.bridge.list_available_tools()
+            tools = temp_bridge.list_available_tools()
             
             if not tools:
                 return "No tools available"
             
             tool_list = ["📋 **Available Tools:**", ""]
             for tool_name in tools:
-                description = self.bridge.get_tool_description(tool_name)
+                description = temp_bridge.get_tool_description(tool_name)
                 tool_list.append(f"• **{tool_name}**: {description}")
             
             return "\n".join(tool_list)
-            
-        except Exception as e:
-            return f"Error loading tools: {str(e)}"
+        finally:
+            # Clean up temporary bridge
+            try:
+                await temp_bridge.cleanup()
+            except Exception as e:
+                logger.debug(f"Error cleaning up temporary bridge: {e}")
     
     def launch(
         self, 
@@ -142,7 +190,9 @@ class BridgeUI:
             import ollama
             client = ollama.Client()
             models_list = client.list()
-            available_models = [m["name"] for m in models_list.get("models", [])]
+            # models_list is a dict-like response: {'models': [...]}
+            models = models_list.get('models', []) if hasattr(models_list, 'get') else getattr(models_list, 'models', [])
+            available_models = [m.get('model', m.get('name', '')) if isinstance(m, dict) else m.model for m in models]
             
             # Filter for function-calling capable models
             recommended_models = [
@@ -153,12 +203,12 @@ class BridgeUI:
             if not recommended_models:
                 recommended_models = available_models[:5]  # Take first 5 if no recommended
             
-            default_model = "llama3.1:8b" if "llama3.1:8b" in recommended_models else recommended_models[0]
+            default_model = "llama3.1:latest" if "llama3.1:latest" in recommended_models else recommended_models[0]
             
         except Exception as e:
             logger.warning(f"Could not fetch Ollama models: {e}")
-            recommended_models = ["llama3.1:8b", "llama3.2:3b", "qwen2.5:7b"]
-            default_model = "llama3.1:8b"
+            recommended_models = ["llama3.1", "llama3.1:latest", "llama3.2", "qwen2.5:7b"]
+            default_model = "llama3.1:latest"
         
         # Create Gradio interface
         with gr.Blocks(
@@ -181,7 +231,8 @@ class BridgeUI:
                     chatbot = gr.Chatbot(
                         label="Conversation",
                         height=500,
-                        bubble_full_width=False
+                        bubble_full_width=False,
+                        type="messages"  # Use openai-style format
                     )
                     
                     with gr.Row():
@@ -253,7 +304,7 @@ class BridgeUI:
             )
             
             clear.click(
-                fn=lambda: ([], ""),
+                fn=lambda: ([], ""),  # Return empty list for messages format
                 outputs=[chatbot, msg]
             )
             

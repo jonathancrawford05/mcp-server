@@ -207,15 +207,26 @@ The server includes comprehensive error handling:
 
 ```
 mcp-server/
-├── main.py           # Main server implementation
-├── pyproject.toml    # Project configuration and dependencies
-├── uv.lock          # Locked dependency versions
-├── .python-version  # Python version specification
-├── .env             # Environment variables (not in git)
-├── example_env      # Example environment file
-├── start_mcp.sh     # Startup script
-├── .venv/           # Virtual environment (created by uv)
-└── README.md        # This file
+├── ollama_bridge/              # Ollama MCP Bridge (NEW!)
+│   ├── __init__.py
+│   ├── config.py              # Configuration management
+│   ├── mcp_manager.py         # MCP server connections
+│   ├── bridge.py              # Main bridge logic
+│   ├── ui.py                  # Gradio interface
+│   ├── run.py                 # Entry point
+│   ├── example.py             # Usage examples
+│   └── README.md              # Bridge documentation
+├── main.py                     # FastMCP docs server
+├── pyproject.toml             # Dependencies
+├── uv.lock                    # Locked versions
+├── .python-version            # Python 3.11.9
+├── .env                       # Environment variables
+├── example_env                # Example env file
+├── start_mcp.sh               # Start docs server
+├── start_ollama_bridge.sh     # Start Ollama bridge (NEW!)
+├── OLLAMA_BRIDGE_GUIDE.md     # Complete bridge guide (NEW!)
+├── .venv/                     # Virtual environment
+└── README.md                  # This file
 ```
 
 ## Troubleshooting

@@ -21,7 +21,7 @@ async def main():
     
     # Create configuration
     config = BridgeConfig.default()
-    config.ollama_model = "llama3.1:8b"
+    config.ollama_model = "llama3.1"
     
     print("🦙 Initializing Ollama MCP Bridge...")
     print(f"Model: {config.ollama_model}\n")

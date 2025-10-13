@@ -121,11 +121,12 @@ else
 fi
 
 # Check durandal
-echo -n "Checking durandal-memory... "
-if command -v durandal-memory &> /dev/null; then
-    print_status 0 "durandal-memory available"
+echo -n "Checking durandal-memory script... "
+DURANDAL_SCRIPT="$HOME/projects/claude-mcp/durandal-memory-bridge/durandal-mcp-server-v3.js"
+if [ -f "$DURANDAL_SCRIPT" ]; then
+    print_status 0 "durandal-memory script found"
 else
-    print_status 1 "durandal-memory not found"
+    print_status 1 "durandal-memory script not found at $DURANDAL_SCRIPT"
 fi
 
 # Check .env
