@@ -47,7 +47,7 @@ class BridgeConfig:
                     args=[
                         "-y",
                         "@modelcontextprotocol/server-filesystem",
-                        os.path.join(home_dir, "projects/claude-mcp/mcp-server")
+                        os.path.join(home_dir, "projects/claude-mcp")
                     ]
                 ),
                 MCPServerConfig(

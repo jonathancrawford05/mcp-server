@@ -63,29 +63,38 @@ class BridgeUI:
         Args:
             bridge: Pre-initialized bridge instance. If None, creates new one.
         """
-        self.bridge = None  # Don't use pre-initialized bridge, always create fresh
+        self.bridge = None
         self._bridge_lock = threading.Lock()
         self._current_model = None
+        self._bridge_thread_id = None  # Track which thread owns the bridge
     
     async def _initialize_bridge(self, model: str):
         """Initialize bridge with selected model - must be called in the thread that will use it"""
-        # Note: This is called from within the thread, so it creates MCP connections
-        # in the same event loop that will use them
-        if self.bridge is None or self._current_model != model:
-            if self.bridge:
-                try:
-                    await self.bridge.cleanup()
-                except Exception as e:
-                    logger.warning(f"Error cleaning up old bridge: {e}")
-            
-            logger.info(f"Initializing bridge in thread for model: {model}")
-            config = BridgeConfig.default()
-            config.ollama_model = model
-            self.bridge = await create_bridge(config)
-            self._current_model = model
-            
-            logger.info(f"Bridge initialized with model: {model}")
+        current_thread_id = threading.get_ident()
         
+        # Check if bridge exists and is for the same model AND same thread
+        if (self.bridge is not None and 
+            self._current_model == model and 
+            self._bridge_thread_id == current_thread_id):
+            logger.info(f"Reusing existing bridge for model {model} in thread {current_thread_id}")
+            return self.bridge
+        
+        # Need to create new bridge
+        if self.bridge is not None:
+            logger.info(f"Cleaning up old bridge (model change or thread change)")
+            try:
+                await self.bridge.cleanup()
+            except Exception as e:
+                logger.warning(f"Error cleaning up old bridge: {e}")
+        
+        logger.info(f"Initializing NEW bridge in thread {current_thread_id} for model: {model}")
+        config = BridgeConfig.default()
+        config.ollama_model = model
+        self.bridge = await create_bridge(config)
+        self._current_model = model
+        self._bridge_thread_id = current_thread_id
+        
+        logger.info(f"Bridge initialized with model: {model}")
         return self.bridge
     
     def chat(

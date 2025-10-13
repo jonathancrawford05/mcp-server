@@ -82,10 +82,14 @@ class OllamaMCPBridge:
             # Add system message about available tools
             tool_names = self.mcp_manager.list_tools()
             system_message = (
-                f"You are a helpful AI assistant with access to {len(tool_names)} tools. "
-                f"You can read/write files, store/retrieve memories, and search documentation. "
-                f"When users ask you to do something, use the appropriate tools rather than "
-                f"saying you don't have access. Available tools include: {', '.join(tool_names[:10])}..."
+                f"You are a helpful AI assistant with access to {len(tool_names)} powerful tools. "
+                f"IMPORTANT: When a user asks you to do something, you MUST use the appropriate tools immediately. "
+                f"Do NOT explain what you would do or show example JSON - actually call the tools using function calling. "
+                f"Available tools: {', '.join(tool_names[:15])}. "
+                f"You can read/write files (write_file, read_text_file), "
+                f"search directories (search_files, list_directory), "
+                f"store/retrieve information (store_memory, search_memories), "
+                f"and search documentation (get_docs)."
             )
             messages.append({"role": "system", "content": system_message})
             
@@ -150,7 +154,13 @@ class OllamaMCPBridge:
                         # No tool calls, we have the final response
                         content = assistant_message.get("content", "")
                         logger.info(f"Final response (no tool calls): {content[:100]}...")
+                        logger.debug(f"Full assistant message: {assistant_message}")
                         return content
+                    
+                    # Log tool calls detected
+                    logger.info(f"✓ Tool calls detected: {len(tool_calls)}")
+                    for i, tc in enumerate(tool_calls):
+                        logger.info(f"  Tool {i+1}: {tc.get('function', {}).get('name', 'unknown')}")
                     
                     # Process each tool call
                     logger.info(f"Processing {len(tool_calls)} tool calls")
