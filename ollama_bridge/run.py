@@ -32,8 +32,8 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="llama3.1",
-        help="Ollama model to use (default: llama3.1:8b)"
+        default="gpt-oss",
+        help="Ollama model to use (default: gpt-oss)"
     )
     parser.add_argument(
         "--port",

@@ -217,18 +217,18 @@ class BridgeUI:
             # Filter for function-calling capable models
             recommended_models = [
                 m for m in available_models 
-                if any(x in m.lower() for x in ["llama3", "llama3.1", "llama3.2", "qwen", "mistral", "command"])
+                if any(x in m.lower() for x in ["gpt-oss", "llama3.2", "llama3.1", "qwen", "mistral", "command"])
             ]
             
             if not recommended_models:
                 recommended_models = available_models[:5]  # Take first 5 if no recommended
             
-            default_model = "llama3.1:latest" if "llama3.1:latest" in recommended_models else recommended_models[0]
+            default_model = "gpt-oss" if "lgpt-oss" in recommended_models else recommended_models[0]
             
         except Exception as e:
             logger.warning(f"Could not fetch Ollama models: {e}")
-            recommended_models = ["llama3.1", "llama3.1:latest", "llama3.2", "qwen2.5:7b"]
-            default_model = "llama3.1:latest"
+            recommended_models = ["gpt-oss", "llama3.2", "llama3.1", "qwen2.5:7b"]
+            default_model = "gpt-oss"
         
         # Create Gradio interface
         with gr.Blocks(
