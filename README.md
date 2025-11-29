@@ -4,11 +4,16 @@ A Model Context Protocol (MCP) server that provides intelligent documentation se
 
 ## Overview
 
-This FastMCP server enables AI assistants to search and retrieve documentation from various development libraries including Langchain, OpenAI, MCP, and Llama-Index. It uses the Serper API for web searches and intelligently extracts relevant content from documentation pages.
+This FastMCP server enables AI assistants to search and retrieve documentation from various sources. It provides two main capabilities:
+1. **Predefined Documentation Search**: Quick access to popular libraries (Langchain, OpenAI, MCP, Llama-Index)
+2. **Flexible Web Research**: Search any website or domain by providing a custom URL
+
+The server uses the Serper API for web searches and intelligently extracts relevant content from documentation pages.
 
 ## Features
 
 - **Multi-Library Support**: Search documentation for Langchain, OpenAI, MCP, and Llama-Index
+- **Flexible Web Research**: Search any website or domain with custom user-provided URLs
 - **Smart Content Extraction**: Uses BeautifulSoup to extract main content while filtering out navigation and sidebars
 - **Async Operations**: Built with async/await for efficient concurrent requests
 - **Content Limiting**: Automatically truncates large responses to prevent overwhelming output
@@ -123,13 +128,48 @@ result = await get_docs("Chroma DB", "langchain")
 **Raises:**
 - `ValueError`: If the specified library is not supported
 
+---
+
+### `web_research(url: str, query: str) -> str`
+
+Perform web research on any user-provided URL using web search. This tool is not limited to predefined documentation sites and allows flexible research across any domain.
+
+**Parameters:**
+- `url` (str): The URL or domain to search within (e.g., "docs.python.org", "github.com/anthropics", "example.com/docs")
+- `query` (str): The research query to search for (e.g., "API authentication", "getting started")
+
+**Returns:**
+- `str`: Combined text from search results including source information, snippets, and full page content
+
+**Example:**
+```python
+result = await web_research("docs.python.org", "async await")
+```
+
+**Features:**
+- Accepts any URL or domain (not restricted to predefined list)
+- Automatically cleans URLs (removes http/https protocols)
+- Returns top 2 most relevant results with full content
+- Includes result snippets for quick context
+- Numbered results for easy reference
+
 ## How It Works
+
+### get_docs Tool
 
 1. **Query Construction**: Combines your query with the library's documentation site URL
 2. **Web Search**: Uses Serper API to find the top 2 most relevant documentation pages
 3. **Content Fetching**: Retrieves the full HTML content of each result
 4. **Content Extraction**: Uses BeautifulSoup to extract main content, filtering out navigation and sidebars
 5. **Response Formatting**: Combines results with clear source attribution and separators
+
+### web_research Tool
+
+1. **URL Cleaning**: Normalizes user-provided URLs by removing protocols and trailing slashes
+2. **Site-Scoped Search**: Constructs a site-specific query (site:domain.com query)
+3. **Web Search**: Uses Serper API to find the top 2 most relevant pages within the specified domain
+4. **Content Fetching**: Retrieves full HTML content with result snippets for quick context
+5. **Response Formatting**: Returns numbered results with titles, URLs, snippets, and full page content
 
 ## Configuration
 
@@ -159,10 +199,11 @@ The server includes comprehensive error handling:
 
 ## Limitations
 
-- **Library Coverage**: Currently supports only four libraries (Langchain, OpenAI, MCP, Llama-Index)
+- **Predefined Library Coverage**: The `get_docs` tool supports only four libraries (Langchain, OpenAI, MCP, Llama-Index), but `web_research` allows searching any domain
 - **Content Length**: Responses are limited to 8000 characters per page to prevent overwhelming output
-- **Search Results**: Returns only the top 2 most relevant pages
+- **Search Results**: Returns only the top 2 most relevant pages per query
 - **Website Structure**: Content extraction may vary based on documentation site structure
+- **Rate Limits**: Subject to Serper API rate limits and quota
 
 ## Future Improvements
 
